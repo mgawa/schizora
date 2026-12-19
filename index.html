@@ -653,7 +653,7 @@ footer p{max-width:90ch;font-size:12.5px}
     <div class="hero-text">
     <div class="tagline"><span>Seven Minds.</span> One Token.</div>
     <h1>Seven minds read the market. You decide.</h1>
-    <p>Check any BNB Chain token, see an automatic 7-day outlook for established coins, and trade with stop-loss and take-profit from your own wallet. No account, no subscription, no custody.</p>
+    <p>Check any BNB Chain token, see an automatic 7-day outlook, trade with stop-loss and take-profit, and <b style="color:#b07cff">launch your own token with locked liquidity</b>. No account, no subscription, no custody.</p>
     <div class="hstrip">
       <div class="hmode"><span class="hl">SZR mode · live</span><b id="hMode">—</b><small id="hTax"></small></div>
       <div><span class="hl">Next rotation</span><b class="mono" id="hNext">—</b></div>
@@ -848,6 +848,7 @@ footer p{max-width:90ch;font-size:12.5px}
           <div class="fields" style="margin-top:14px">
             <div class="field full"><span class="flabel">Pair the pool with</span> <div class="seg" role="group" aria-label="Pair with"><button type="button" class="lsegb" data-lpair="BNB" aria-pressed="true">BNB</button><button type="button" class="lsegb" data-lpair="SZR" aria-pressed="false">SZR</button></div><div class="hint" id="lPairHint"></div></div>
             <div class="field full"><label for="lQuote">Amount put into the pool</label><div class="inp"><input id="lQuote" inputmode="decimal" value="0.1" autocomplete="off"><span class="unit" id="lQuoteUnit">BNB</span></div><div class="hint" id="lQuoteHint"></div></div>
+            <div class="field full"><label for="lPx">Listing price (per token)</label><div class="inp"><input id="lPx" inputmode="decimal" autocomplete="off" placeholder="e.g. 0.0001"><span class="unit">$</span></div><div class="hint" id="lPxHint">Type a price and the amount above is calculated for you. Or type the amount and the price is calculated here.</div></div>
             <div class="field"><label for="lLock">Lock the liquidity for</label><div class="inp"><select id="lLock"><option value="180">6 months</option><option value="365" selected>1 year</option><option value="730">2 years</option><option value="1095">3 years</option></select></div></div>
             <div class="field"><span class="flabel">Pay the fee in</span><div class="seg" role="group" aria-label="Fee currency" style="margin-top:6px"><button type="button" class="lsegb" data-lfee="BNB" aria-pressed="true">BNB</button><button type="button" class="lsegb" data-lfee="SZR" aria-pressed="false">SZR</button></div></div>
           </div>
@@ -2058,7 +2059,7 @@ const CL_V1='function createLaunch((string name,string symbol,uint256 supplyWhol
 const CL_V2='function createLaunch((string name,string symbol,uint256 supplyWhole,uint16 lpBps,bool szrPair,uint256 quoteAmount,uint32 lockDays,bool payInSZR,string meta,uint16 burnBps,uint16 taxBps,uint16 rewardBps,address taxWallet) p) payable returns (uint256,address,address)';
 const isV2=a=>!!LP_V2&&!!a&&a.toLowerCase()===LP_V2.toLowerCase();
 const LTOK_ABI=['function burnBps() view returns (uint16)','function taxBps() view returns (uint16)','function rewardBps() view returns (uint16)','function taxWallet() view returns (address)','function pendingRewards(address) view returns (uint256)','function claimRewards()','function decimals() view returns (uint8)','function name() view returns (string)','function symbol() view returns (string)','function totalSupply() view returns (uint256)','function balanceOf(address) view returns (uint256)','function allowance(address,address) view returns (uint256)','function approve(address,uint256) returns (bool)'];
-const L={mode:'new',ex:null,pair:'BNB',fee:'BNB',busy:false,list:[],cfg:{feeBNB:0.05,feeSZR:1000000,disc:0.5,minBNB:0.05,minSZR:1000000,minLp:50,minLock:180,paused:false,szr:LN.key==='main'?CFG.szr:''}};
+const L={pxLock:false,mode:'new',ex:null,pair:'BNB',fee:'BNB',busy:false,list:[],cfg:{feeBNB:0.05,feeSZR:1000000,disc:0.5,minBNB:0.05,minSZR:1000000,minLp:50,minLock:180,paused:false,szr:LN.key==='main'?CFG.szr:''}};
 let _lrp=null; const lrp=()=> LN.chainId===56&&S.rpc ? S.rpc : (_lrp||(_lrp=E?new E.JsonRpcProvider(LN.rpc,LN.chainId,{staticNetwork:true}):null));
 const lpc=(runner,addr)=>{ const a=addr||LN.launchpad; return new E.Contract(a,LP_ABI.concat([isV2(a)?CL_V2:CL_V1]),runner||lrp()); };
 const lnum=id=>{ const v=parseFloat(String($(id).value).replace(/[\s,]/g,'')); return isFinite(v)?v:0; };
@@ -2088,7 +2089,9 @@ async function readExTok(a){ if(!E){ $('lTokInfo').textContent='Token data could
     $('lTokBal').textContent=x.bal!=null?'In your wallet: '+fmtTok(x.bal)+' '+x.sym:'Connect your wallet to see your balance.';
   }catch(e){ $('lTokInfo').textContent=friendly(e); }
   renderLPlan(); }
+async function loadLPrices(){ if(!S.liveChain||typeof quote!=='function') return; for(const sym of ['BNB','SZR']){ if(S.prices[sym]==null){ try{ const v=await quote(tok(sym)); if(v) S.prices[sym]=v; }catch(e){} } } renderLPlan(); renderLaunches(); }
 async function loadLCfg(){
+  loadLPrices();
   $('lNet').textContent=LN.name; $('lSoon').hidden=!!LN.launchpad;
   if(!LN.launchpad||!E) { renderLPlan(); return; }
   try{ const c=lpc(); const [fb,fs,ds,mb,ms,ml,mk,pz,sz]=await Promise.all([c.feeBNB(),c.feeSZR(),c.szrPairDiscountBps(),c.minQuoteBNB(),c.minQuoteSZR(),c.minLpBps(),c.minLockDays(),c.paused(),c.szr()]);
@@ -2097,6 +2100,10 @@ async function loadLCfg(){
   }catch(e){}
   renderLPlan();
 }
+function qUsdPx(){ return L.pair==='SZR'?(S.prices.SZR||0):(S.prices.BNB||0); }
+function lPoolTokens(){ if(L.mode==='ex') return lnum('lTokAmt'); return Math.floor(lnum('lSupply'))*lnum('lPct')/100; }
+function lFromPrice(){ const px=lnum('lPx'), qp=qUsdPx(), tp=lPoolTokens(); if(!(px>0&&qp>0&&tp>0)) return;
+  const q=px*tp/qp; $('lQuote').value=L.pair==='SZR'?String(Math.ceil(q)):String(+q.toPrecision(6)); }
 function lFeat(){ const on=id=>$(id).checked, bps=id=>Math.round(lnum(id)*100);
   const f={burn:on('fBurnOn')?bps('fBurn'):0,tax:on('fTaxOn')?bps('fTax'):0,rew:on('fRewOn')?bps('fRew'):0,wallet:$('fTaxW').value.trim()};
   f.total=f.burn+f.tax+f.rew; return f; }
@@ -2117,7 +2124,7 @@ function lCalc(){ const c=L.cfg, ex=L.mode==='ex', X=L.ex, q=lnum('lQuote'), szr
   if(!$('lSym').value.trim()) errs.push('Enter a symbol.');
   if(!(sup>=1000&&sup<=1e15)) errs.push('Supply must be between 1,000 and 1,000,000,000,000,000.');
   if(!(pct>=c.minLp&&pct<=100)) errs.push('At least '+c.minLp+'% of the supply must go into the pool.'); }
-  const minQ=szrPair?c.minSZR:c.minBNB; if(!(q>=minQ)) errs.push('Put at least '+fmtTok(minQ)+' '+L.pair+' into the pool.');
+  const minQ=szrPair?c.minSZR:c.minBNB; if(!(q>=minQ)) errs.push('Put at least '+fmtTok(minQ)+' '+L.pair+' into the pool'+(L.pxLock?' (raise the price or put more tokens in the pool)':'')+'.');
   if(days<c.minLock) errs.push('Lock for at least '+Math.round(c.minLock/30)+' months.');
   const F=lFeat(); if(!ex&&isV2(LN.launchpad)){
     if([F.burn,F.tax,F.rew].some(x=>x<0||x>1000)) errs.push('Each token fee must be between 0% and 10%.');
@@ -2138,6 +2145,9 @@ function renderLPlan(){ if(!$('lPlan')) return; const k=lCalc(), mi=typeof modeI
   $('lPctHint').textContent=k.sup>0?'Pool gets '+fmtTok(k.toPool)+' tokens. You keep '+fmtTok(k.kept)+(k.kept>0?' ('+(100-k.pct).toFixed(1).replace(/\.0$/,'')+'%), shown publicly as creator tokens.':'.'):'';
   $('lPairHint').textContent=k.szrPair?'Fee is halved. Buyers reach your token through SZR, so every trade also pays the SZR tax of the active mode'+(mi?' (now '+mi.b+' buy / '+mi.s+' sell)':'')+'.':'Buyers pay with BNB directly. Simplest for newcomers.';
   $('lQuoteHint').textContent=(k.qUsd>0?'About '+lUsd(k.qUsd)+' on each side, '+lUsd(2*k.qUsd)+' total liquidity. ':'')+'Minimum '+fmtTok(k.szrPair?L.cfg.minSZR:L.cfg.minBNB)+' '+L.pair+'.';
+  if(!L.pxLock&&document.activeElement!==$('lPx')) $('lPx').value=k.px?String(+k.px.toPrecision(4)):'';
+  { const qp=qUsdPx(), pq=k.toPool>0&&k.q>0?k.q/k.toPool:0;
+    $('lPxHint').textContent=(pq?'= '+(+pq.toPrecision(4)).toLocaleString('en-US',{maximumFractionDigits:20})+' '+L.pair+' per token. ':'')+(qp?'The price is fixed in '+L.pair+'; the $ value moves with the '+L.pair+' price.':'Live '+L.pair+' price not loaded yet.'); }
   const row=(a,b,cls)=>'<div><dt>'+a+'</dt><dd class="mono'+(cls?' '+cls:'')+'">'+b+'</dd></div>';
   $('lPlan').innerHTML=
     row('Starting price',k.px?'$'+k.px.toLocaleString('en-US',{maximumSignificantDigits:3,maximumFractionDigits:20}):'—')+
@@ -2251,9 +2261,12 @@ async function markLaunchLock(g,addr){ const li=await launchInfo(addr); if(!li) 
 $('lForm').addEventListener('submit',e=>{ e.preventDefault(); launch(); });
 ['lName','lSym','lSupply','lPct','lQuote','lLock','lTokAmt'].forEach(id=>$(id).addEventListener('input',renderLPlan));
 $('lTok').addEventListener('input',lTokChanged);
+$('lPx').addEventListener('input',()=>{ L.pxLock=!!$('lPx').value.trim(); lFromPrice(); renderLPlan(); });
+$('lQuote').addEventListener('input',()=>{ L.pxLock=false; });
+['lSupply','lPct','lTokAmt'].forEach(id=>$(id).addEventListener('input',()=>{ if(L.pxLock){ lFromPrice(); renderLPlan(); } }));
 ['fBurnOn','fTaxOn','fRewOn','fBurn','fTax','fRew','fTaxW'].forEach(id=>$(id).addEventListener('input',renderLPlan));
 document.addEventListener('click',e=>{
-  const p=e.target.closest('[data-lpair]'); if(p){ if(p.dataset.lpair!==L.pair){ L.pair=p.dataset.lpair; $('lQuote').value=L.pair==='SZR'?String(Math.max(L.cfg.minSZR,2000000)):String(Math.max(L.cfg.minBNB,0.1)); } renderLPlan(); return; }
+  const p=e.target.closest('[data-lpair]'); if(p){ if(p.dataset.lpair!==L.pair){ L.pair=p.dataset.lpair; if(L.pxLock) lFromPrice(); else $('lQuote').value=L.pair==='SZR'?String(Math.max(L.cfg.minSZR,2000000)):String(Math.max(L.cfg.minBNB,0.1)); } renderLPlan(); return; }
   const md=e.target.closest('[data-lmode]'); if(md){ L.mode=md.dataset.lmode; renderLPlan(); return; }
   const f=e.target.closest('[data-lfee]'); if(f){ L.fee=f.dataset.lfee; renderLPlan(); return; }
   const ck=e.target.closest('[data-lcheck]'); if(ck){ e.preventDefault(); $('aInput').value=ck.dataset.lcheck; show('analyze'); try{ history.replaceState(null,'','#analyze'); }catch(_){} analyze(ck.dataset.lcheck); window.scrollTo({top:$('analyze').getBoundingClientRect().top+scrollY-80,behavior:'smooth'}); return; }
