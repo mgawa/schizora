@@ -25,6 +25,15 @@
 #lDone h3{font-size:15px;margin-bottom:8px}
 #lPlan dd{text-align:right}
 #t-launch{color:var(--accent);font-weight:600}
+.lfeat{margin-top:18px;border:1px solid var(--line);border-radius:10px;padding:14px;background:var(--bg)}
+.lfh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap;margin-bottom:6px}
+.lfrow{display:grid;grid-template-columns:22px 1fr 110px;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line);cursor:pointer}
+.lfrow:first-of-type{border-top:0}
+.lfrow input[type=checkbox]{width:18px;height:18px;accent-color:var(--accent)}
+.lfn{display:grid;font-size:14px}.lfn small{color:var(--muted);font-size:12.5px}
+.lfi input{padding:8px 34px 8px 10px;font-size:15px}
+.lfi input:disabled{opacity:.4}
+.fbadge{display:inline-block;font:600 11px var(--mono);padding:2px 7px;border-radius:999px;background:var(--accent-soft);color:var(--accent);margin:2px 4px 0 0;white-space:nowrap}
 .lmodes{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:18px}
 .lmodeb{appearance:none;text-align:left;border:2px solid var(--line-strong);background:var(--bg);border-radius:10px;padding:12px 14px;cursor:pointer;color:var(--fg);font:inherit;display:grid;gap:2px}
 .lmodeb b{font-size:15px}.lmodeb span{font-size:12.5px;color:var(--muted)}
@@ -841,6 +850,14 @@ footer p{max-width:90ch;font-size:12.5px}
             <div class="field full"><label for="lQuote">Amount put into the pool</label><div class="inp"><input id="lQuote" inputmode="decimal" value="0.1" autocomplete="off"><span class="unit" id="lQuoteUnit">BNB</span></div><div class="hint" id="lQuoteHint"></div></div>
             <div class="field"><label for="lLock">Lock the liquidity for</label><div class="inp"><select id="lLock"><option value="180">6 months</option><option value="365" selected>1 year</option><option value="730">2 years</option><option value="1095">3 years</option></select></div></div>
             <div class="field"><span class="flabel">Pay the fee in</span><div class="seg" role="group" aria-label="Fee currency" style="margin-top:6px"><button type="button" class="lsegb" data-lfee="BNB" aria-pressed="true">BNB</button><button type="button" class="lsegb" data-lfee="SZR" aria-pressed="false">SZR</button></div></div>
+          </div>
+          <div class="lfeat" id="lFeat">
+            <div class="lfh"><b>Token features</b> <span class="label">optional · fixed forever · max 10% in total</span></div>
+            <label class="lfrow"><input type="checkbox" id="fBurnOn"><span class="lfn"><b>🔥 Burn</b><small>Part of every buy and sell is destroyed, so the supply shrinks.</small></span><span class="inp lfi"><input id="fBurn" inputmode="decimal" value="1"><span class="unit">%</span></span></label>
+            <label class="lfrow"><input type="checkbox" id="fTaxOn"><span class="lfn"><b>💰 Tax to a wallet</b><small>Part of every buy and sell goes to a wallet you choose.</small></span><span class="inp lfi"><input id="fTax" inputmode="decimal" value="2"><span class="unit">%</span></span></label>
+            <div class="field full" id="fTaxWRow" hidden><div class="inp"><input id="fTaxW" placeholder="0x… wallet that receives the tax" autocomplete="off" spellcheck="false"></div></div>
+            <label class="lfrow"><input type="checkbox" id="fRewOn"><span class="lfn"><b>🎁 Holder rewards</b><small>Part of every buy and sell is shared among all holders, in this token.</small></span><span class="inp lfi"><input id="fRew" inputmode="decimal" value="2"><span class="unit">%</span></span></label>
+            <div class="hint" id="lFeatHint"></div>
           </div>
           <details class="lmeta"><summary>Logo and links (optional)</summary>
             <div class="fields" style="margin-top:12px">
@@ -2021,14 +2038,15 @@ if(window.ethereum&&window.ethereum.on){
 }
 
 /* ---------- launch ---------- */
-const LAUNCH_LIVE=true;  // set to true when the first test launch worked; until then only ?beta=1 uses the contract
+const LAUNCH_LIVE=true;
+const LP_V1='0xF279b946058913B58fB059Fca7194848B0811c9E';
+const LP_V2='0xa991C9C4815D62B93b66C89936fddF1F74305f02';   // V2 (token features). Empty = new launches still go to V1
 const LNETS={
-  main:{key:'main',name:'BNB Chain',chainId:56,chainHex:'0x38',rpc:'https://bsc-dataseed.bnbchain.org',factory:'0xcA143Ce32Fe78f1f7019d7d551a6402fC5350c73',launchpad:(LAUNCH_LIVE||/[?&]beta=1/.test(location.search))?'0xF279b946058913B58fB059Fca7194848B0811c9E':'',scan:'https://bscscan.com',swap:'https://pancakeswap.finance/swap?chain=bsc'},
-  test:{key:'test',name:'BNB testnet',chainId:97,chainHex:'0x61',rpc:'https://data-seed-prebsc-1-s1.bnbchain.org:8545',factory:'0x6725F303b657a9451d8BA641348b6761A6CC7a17',launchpad:'',scan:'https://testnet.bscscan.com',swap:'https://pancakeswap.finance/swap?chain=bscTestnet'}
+  main:{key:'main',name:'BNB Chain',chainId:56,chainHex:'0x38',rpc:'https://bsc-dataseed.bnbchain.org',factory:'0xcA143Ce32Fe78f1f7019d7d551a6402fC5350c73',launchpad:(LAUNCH_LIVE||/[?&]beta=1/.test(location.search))?(LP_V2||LP_V1):'',launchpads:[LP_V2,LP_V1].filter(Boolean),scan:'https://bscscan.com',swap:'https://pancakeswap.finance/swap?chain=bsc'},
+  test:{key:'test',name:'BNB testnet',chainId:97,chainHex:'0x61',rpc:'https://data-seed-prebsc-1-s1.bnbchain.org:8545',factory:'0x6725F303b657a9451d8BA641348b6761A6CC7a17',launchpad:'',launchpads:[],scan:'https://testnet.bscscan.com',swap:'https://pancakeswap.finance/swap?chain=bscTestnet'}
 };
 const LN=LNETS[new URLSearchParams(location.search).get('lnet')==='test'?'test':'main'];
-const LP_ABI=['function createLaunch((string name,string symbol,uint256 supplyWhole,uint16 lpBps,bool szrPair,uint256 quoteAmount,uint32 lockDays,bool payInSZR,string meta) p) payable returns (uint256,address,address)',
-  'function feeBNB() view returns (uint256)','function feeSZR() view returns (uint256)','function szrPairDiscountBps() view returns (uint16)',
+const LP_ABI=['function feeBNB() view returns (uint256)','function feeSZR() view returns (uint256)','function szrPairDiscountBps() view returns (uint16)',
   'function minQuoteBNB() view returns (uint256)','function minQuoteSZR() view returns (uint256)','function minLpBps() view returns (uint16)','function minLockDays() view returns (uint32)',
   'function paused() view returns (bool)','function szr() view returns (address)','function launchesCount() view returns (uint256)','function launchIdPlusOne(address) view returns (uint256)',
   'function getLaunch(uint256) view returns ((address token,address pair,address creator,bool szrPair,bool withdrawn,bool external_,uint64 createdAt,uint64 unlockAt,uint256 lpAmount,uint256 tokensInPool,uint256 quoteInPool,string meta))',
@@ -2036,10 +2054,13 @@ const LP_ABI=['function createLaunch((string name,string symbol,uint256 supplyWh
   'function listExisting((address token,uint256 tokenAmount,bool szrPair,uint256 quoteAmount,uint32 lockDays,bool payInSZR,string meta) p) payable returns (uint256,address)',
   'function extendLock(uint256,uint64)','function withdrawLP(uint256)',
   'event Launched(uint256 indexed id, address indexed token, address indexed creator, address pair, bool szrPair, uint256 lpAmount, uint64 unlockAt)'];
-const LTOK_ABI=['function decimals() view returns (uint8)','function name() view returns (string)','function symbol() view returns (string)','function totalSupply() view returns (uint256)','function balanceOf(address) view returns (uint256)','function allowance(address,address) view returns (uint256)','function approve(address,uint256) returns (bool)'];
+const CL_V1='function createLaunch((string name,string symbol,uint256 supplyWhole,uint16 lpBps,bool szrPair,uint256 quoteAmount,uint32 lockDays,bool payInSZR,string meta) p) payable returns (uint256,address,address)';
+const CL_V2='function createLaunch((string name,string symbol,uint256 supplyWhole,uint16 lpBps,bool szrPair,uint256 quoteAmount,uint32 lockDays,bool payInSZR,string meta,uint16 burnBps,uint16 taxBps,uint16 rewardBps,address taxWallet) p) payable returns (uint256,address,address)';
+const isV2=a=>!!LP_V2&&!!a&&a.toLowerCase()===LP_V2.toLowerCase();
+const LTOK_ABI=['function burnBps() view returns (uint16)','function taxBps() view returns (uint16)','function rewardBps() view returns (uint16)','function taxWallet() view returns (address)','function pendingRewards(address) view returns (uint256)','function claimRewards()','function decimals() view returns (uint8)','function name() view returns (string)','function symbol() view returns (string)','function totalSupply() view returns (uint256)','function balanceOf(address) view returns (uint256)','function allowance(address,address) view returns (uint256)','function approve(address,uint256) returns (bool)'];
 const L={mode:'new',ex:null,pair:'BNB',fee:'BNB',busy:false,list:[],cfg:{feeBNB:0.05,feeSZR:1000000,disc:0.5,minBNB:0.05,minSZR:1000000,minLp:50,minLock:180,paused:false,szr:LN.key==='main'?CFG.szr:''}};
 let _lrp=null; const lrp=()=> LN.chainId===56&&S.rpc ? S.rpc : (_lrp||(_lrp=E?new E.JsonRpcProvider(LN.rpc,LN.chainId,{staticNetwork:true}):null));
-const lpc=(runner)=>new E.Contract(LN.launchpad,LP_ABI,runner||lrp());
+const lpc=(runner,addr)=>{ const a=addr||LN.launchpad; return new E.Contract(a,LP_ABI.concat([isV2(a)?CL_V2:CL_V1]),runner||lrp()); };
 const lnum=id=>{ const v=parseFloat(String($(id).value).replace(/[\s,]/g,'')); return isFinite(v)?v:0; };
 const fmtTok=v=>v>=1e9?(v/1e9).toFixed(2).replace(/\.?0+$/,'')+'B':v>=1e6?(v/1e6).toFixed(2).replace(/\.?0+$/,'')+'M':v>=1e3?(v/1e3).toFixed(1).replace(/\.0$/,'')+'K':String(+v.toFixed(4));
 const lUsd=v=>v==null||!isFinite(v)?'—':'$'+(v>=1000?Math.round(v).toLocaleString('en-US'):v>=1?v.toFixed(2):v.toPrecision(3));
@@ -2076,6 +2097,10 @@ async function loadLCfg(){
   }catch(e){}
   renderLPlan();
 }
+function lFeat(){ const on=id=>$(id).checked, bps=id=>Math.round(lnum(id)*100);
+  const f={burn:on('fBurnOn')?bps('fBurn'):0,tax:on('fTaxOn')?bps('fTax'):0,rew:on('fRewOn')?bps('fRew'):0,wallet:$('fTaxW').value.trim()};
+  f.total=f.burn+f.tax+f.rew; return f; }
+function featText(b,t,r){ const a=[]; if(b) a.push('Burn '+b/100+'%'); if(t) a.push('Tax '+t/100+'%'); if(r) a.push('Reward '+r/100+'%'); return a; }
 function lCalc(){ const c=L.cfg, ex=L.mode==='ex', X=L.ex, q=lnum('lQuote'), szrPair=L.pair==='SZR', feeSZR=L.fee==='SZR';
   const sup=ex?(X?X.supply:0):Math.floor(lnum('lSupply')), pct=ex?(sup>0?lnum('lTokAmt')/sup*100:0):lnum('lPct');
   let fee=feeSZR?c.feeSZR:c.feeBNB; if(szrPair) fee=fee*(1-c.disc);
@@ -2094,9 +2119,18 @@ function lCalc(){ const c=L.cfg, ex=L.mode==='ex', X=L.ex, q=lnum('lQuote'), szr
   if(!(pct>=c.minLp&&pct<=100)) errs.push('At least '+c.minLp+'% of the supply must go into the pool.'); }
   const minQ=szrPair?c.minSZR:c.minBNB; if(!(q>=minQ)) errs.push('Put at least '+fmtTok(minQ)+' '+L.pair+' into the pool.');
   if(days<c.minLock) errs.push('Lock for at least '+Math.round(c.minLock/30)+' months.');
-  return {ex,sup,pct,q,toPool,kept,qUsd,px,fee,bnb,szr,days,unlock,szrPair,feeSZR,errs}; }
+  const F=lFeat(); if(!ex&&isV2(LN.launchpad)){
+    if([F.burn,F.tax,F.rew].some(x=>x<0||x>1000)) errs.push('Each token fee must be between 0% and 10%.');
+    if(F.total>1000) errs.push('Token fees add up to '+F.total/100+'%. The maximum is 10% in total.');
+    if(F.tax>0&&!/^0x[0-9a-fA-F]{40}$/.test(F.wallet)) errs.push('Enter the wallet that receives the tax.'); }
+  return {ex,sup,pct,q,toPool,kept,qUsd,px,fee,bnb,szr,days,unlock,szrPair,feeSZR,errs,F}; }
 function renderLPlan(){ if(!$('lPlan')) return; const k=lCalc(), mi=typeof modeInfo==='function'?modeInfo():null;
   $('lQuoteUnit').textContent=L.pair; $('lExF').hidden=!k.ex; $('lNewF').hidden=k.ex;
+  $('lFeat').hidden=k.ex||!isV2(LN.launchpad);
+  [['fBurnOn','fBurn'],['fTaxOn','fTax'],['fRewOn','fRew']].forEach(([c,i])=>$(i).disabled=!$(c).checked);
+  $('fTaxWRow').hidden=!$('fTaxOn').checked; if($('fTaxOn').checked&&!$('fTaxW').value&&S.account&&!S.demoWallet) $('fTaxW').value=S.account;
+  const ft=featText(k.F.burn,k.F.tax,k.F.rew);
+  $('lFeatHint').style.color=k.F.total>1000?'var(--neg)':''; $('lFeatHint').textContent=ft.length?'On every buy and sell: '+ft.join(' · ')+' = '+k.F.total/100+'% in total. Wallet-to-wallet transfers are free. Buyers need slippage above '+k.F.total/100+'% on PancakeSwap.':'No token fees: a clean token. Tick any option to add it.';
   document.querySelectorAll('[data-lmode]').forEach(x=>x.setAttribute('aria-pressed',String(x.dataset.lmode===L.mode)));
   $('lAckT').textContent=k.ex?'I confirm I control this token. I understand that SCHIZORA does not control or guarantee its code, that it is shown publicly as an existing token, and that a launch cannot be undone.':'I understand that SCHIZORA does not check, endorse or guarantee tokens launched here, that the tokens I keep are mine to sell, and that a launch cannot be undone.';
   document.querySelectorAll('[data-lpair]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.lpair===L.pair)));
@@ -2109,6 +2143,7 @@ function renderLPlan(){ if(!$('lPlan')) return; const k=lCalc(), mi=typeof modeI
     row('Starting price',k.px?'$'+k.px.toLocaleString('en-US',{maximumSignificantDigits:3,maximumFractionDigits:20}):'—')+
     row('Starting market cap',k.px?lUsd(k.px*k.sup):'—')+
     (k.ex&&L.ex?row('Token',esc(L.ex.sym)+' · existing contract'):'')+
+    (!k.ex&&isV2(LN.launchpad)?row('Token fees',featText(k.F.burn,k.F.tax,k.F.rew).join(' · ')||'None'):'')+
     row('Pool',fmtTok(k.toPool)+' + '+(k.szrPair?fmtTok(k.q):+k.q.toFixed(6))+' '+L.pair)+
     row('Liquidity locked until',ldate(k.unlock))+
     row('Launch fee',(+k.fee.toFixed(6)).toLocaleString('en-US')+' '+(k.feeSZR?'SZR':'BNB')+(k.feeSZR?' · half burned':''))+
@@ -2148,6 +2183,7 @@ async function launch(){
       btn.textContent='Checking…'; await c.listExisting.staticCall(args,{value:wei});
       btn.textContent='Confirm in your wallet…'; tx=await c.listExisting(args,{value:wei}); }
     else { p={name:$('lName').value.trim(),symbol:$('lSym').value.trim().toUpperCase(),supplyWhole:BigInt(Math.floor(k.sup)),lpBps:Math.round(k.pct*100),szrPair:k.szrPair,quoteAmount:qWei,lockDays:k.days,payInSZR:k.feeSZR,meta:lMeta()};
+      if(isV2(LN.launchpad)) Object.assign(p,{burnBps:k.F.burn,taxBps:k.F.tax,rewardBps:k.F.rew,taxWallet:k.F.tax>0?E.getAddress(k.F.wallet):E.ZeroAddress});
       btn.textContent='Checking…'; await c.createLaunch.staticCall(p,{value:wei});
       btn.textContent='Confirm in your wallet…'; tx=await c.createLaunch(p,{value:wei}); }
     btn.textContent='Launching…'; const rc=await tx.wait();
@@ -2167,13 +2203,21 @@ async function launch(){
   finally{ L.busy=false; btn.disabled=false; renderLPlan(); }
 }
 async function loadLaunches(){ const body=$('lBody'); if(!body) return;
-  if(!LN.launchpad||!E){ body.innerHTML='<tr><td colspan="7" class="muted">No launches yet. The first ones will appear here.</td></tr>'; $('lCount').textContent=''; return; }
-  try{ const c=lpc(), n=Number(await c.launchesCount()); $('lCount').textContent=n+' total';
-    if(!n){ body.innerHTML='<tr><td colspan="7" class="muted">No launches yet. Be the first.</td></tr>'; return; }
-    const rows=await c.getLaunches(0,30);
-    const info=await Promise.all(rows.map(r=>{ const t=new E.Contract(r.token,LTOK_ABI,lrp()); return Promise.all([t.symbol().catch(()=>'?'),t.name().catch(()=>''),t.totalSupply().catch(()=>0n),t.decimals().then(Number).catch(()=>18)]); }));
-    L.list=rows.map((r,i)=>({id:n-1-i,token:r.token,pair:r.pair,creator:r.creator,szrPair:r.szrPair,withdrawn:r.withdrawn,created:Number(r.createdAt)*1000,unlock:Number(r.unlockAt)*1000,
-      ext:r.external_,inPool:+E.formatUnits(r.tokensInPool,info[i][3]),quote:+E.formatEther(r.quoteInPool),meta:parseMeta(r.meta),sym:info[i][0],name:info[i][1],supply:+E.formatUnits(info[i][2],info[i][3])}));
+  if(!LN.launchpads.length||!E){ body.innerHTML='<tr><td colspan="7" class="muted">No launches yet. The first ones will appear here.</td></tr>'; $('lCount').textContent=''; return; }
+  try{ const me=S.account&&!S.demoWallet?S.account:null, all=[];
+    for(const lpA of LN.launchpads){ const c=lpc(null,lpA), n=Number(await c.launchesCount()); if(!n) continue;
+      const rows=await c.getLaunches(0,30);
+      rows.forEach((r,i)=>all.push({lp:lpA,id:n-1-i,r})); }
+    $('lCount').textContent=all.length+' total';
+    if(!all.length){ body.innerHTML='<tr><td colspan="7" class="muted">No launches yet. Be the first.</td></tr>'; return; }
+    all.sort((x,y)=>Number(y.r.createdAt)-Number(x.r.createdAt)); all.splice(40);
+    const info=await Promise.all(all.map(({r})=>{ const t=new E.Contract(r.token,LTOK_ABI,lrp());
+      return Promise.all([t.symbol().catch(()=>'?'),t.name().catch(()=>''),t.totalSupply().catch(()=>0n),t.decimals().then(Number).catch(()=>18),
+        r.external_?0:t.burnBps().then(Number).catch(()=>0),r.external_?0:t.taxBps().then(Number).catch(()=>0),r.external_?0:t.rewardBps().then(Number).catch(()=>0)])
+        .then(async a=>{ a.push(me&&a[6]>0?await t.pendingRewards(me).catch(()=>0n):0n); return a; }); }));
+    L.list=all.map(({lp,id,r},i)=>{ const f=info[i]; return {lp,id,token:r.token,pair:r.pair,creator:r.creator,szrPair:r.szrPair,withdrawn:r.withdrawn,created:Number(r.createdAt)*1000,unlock:Number(r.unlockAt)*1000,
+      ext:r.external_,inPool:+E.formatUnits(r.tokensInPool,f[3]),quote:+E.formatEther(r.quoteInPool),meta:parseMeta(r.meta),sym:f[0],name:f[1],supply:+E.formatUnits(f[2],f[3]),
+      burn:f[4],tax:f[5],rew:f[6],pending:+E.formatUnits(f[7],f[3])}; });
     renderLaunches();
   }catch(e){ body.innerHTML='<tr><td colspan="7" class="muted">Launches could not be loaded right now.</td></tr>'; }
 }
@@ -2183,21 +2227,23 @@ function renderLaunches(){ const body=$('lBody'); if(!body||!L.list.length) retu
     const links=[x.meta.web&&['Web',x.meta.web],x.meta.tg&&['TG',x.meta.tg],x.meta.x&&['X',x.meta.x]].filter(Boolean).map(([t,u])=>'<a href="'+esc(u)+'" target="_blank" rel="noopener nofollow">'+t+'</a>').join(' · ');
     const lockCell=x.withdrawn?'<span class="down">Withdrawn</span>':x.unlock<=now?'<span class="down">Unlocked</span>':ldate(x.unlock);
     let act='<button class="btn small" type="button" data-lcheck="'+x.token+'"'+(LN.chainId!==56?' hidden':'')+'>Check</button><a class="btn small go" target="_blank" rel="noopener" href="'+LN.swap+'&inputCurrency='+(x.szrPair?L.cfg.szr:'BNB')+'&outputCurrency='+x.token+'">Trade</a>';
-    if(mine&&!x.withdrawn) act+= x.unlock<=now?'<button class="btn small" type="button" data-lwd="'+x.id+'">Withdraw LP</button>':'<button class="btn small" type="button" data-lext="'+x.id+'">Lock +6 months</button>';
-    return '<tr><td><div class="ltok">'+logo+'<div><b>'+esc(x.sym)+'</b> <span class="muted" style="font-size:12px">'+esc(x.name)+'</span>'+(x.ext?'<span class="xbadge" title="Existing token brought by its creator, not made from the SCHIZORA template">EXISTING</span>':'')+(links?'<div style="font-size:12px">'+links+'</div>':'')+(x.meta.d?'<div class="muted" style="font-size:12px;max-width:280px">'+esc(x.meta.d)+'</div>':'')+'</div></div></td>'+
+    if(x.pending>0) act+='<button class="btn small go" type="button" data-lclaim="'+x.token+'">Claim '+fmtTok(x.pending)+' '+esc(x.sym)+'</button>';
+    if(mine&&!x.withdrawn) act+= x.unlock<=now?'<button class="btn small" type="button" data-lwd="'+x.lp+':'+x.id+'">Withdraw LP</button>':'<button class="btn small" type="button" data-lext="'+x.lp+':'+x.id+'">Lock +6 months</button>';
+    return '<tr><td><div class="ltok">'+logo+'<div><b>'+esc(x.sym)+'</b> <span class="muted" style="font-size:12px">'+esc(x.name)+'</span>'+(x.ext?'<span class="xbadge" title="Existing token brought by its creator, not made from the SCHIZORA template">EXISTING</span>':'')+(!x.ext?'<div>'+(featText(x.burn,x.tax,x.rew).map(t=>'<span class="fbadge">'+t+'</span>').join('')||'<span class="fbadge" style="background:var(--soft);color:var(--muted)">No fees</span>')+'</div>':'')+(links?'<div style="font-size:12px">'+links+'</div>':'')+(x.meta.d?'<div class="muted" style="font-size:12px;max-width:280px">'+esc(x.meta.d)+'</div>':'')+'</div></div></td>'+
       '<td class="mono">'+esc(x.sym)+'/'+(x.szrPair?'SZR':'BNB')+'</td><td class="r mono">'+(liq>0?lUsd(liq):fmtTok(x.quote)+' '+(x.szrPair?'SZR':'BNB'))+'</td>'+
       '<td class="r mono '+(!x.ext&&kept>20?'down':'')+'">'+(x.ext?'<span class="muted" title="Existing token: holders not tracked here">—</span>':kept.toFixed(kept<10?1:0)+'%')+'</td><td class="r mono">'+lockCell+'</td><td class="r mono">'+ldate(x.created)+'</td><td><div class="lbtns">'+act+'</div></td></tr>'; }).join(''); }
-async function lAct(kind,id){ const x=L.list.find(y=>y.id===id); if(!x) return;
-  try{ const c=lpc(await lSigner());
+async function lAct(kind,key){ const [lpA,ids]=String(key).split(':'), id=+ids; const x=L.list.find(y=>y.id===id&&y.lp===lpA); if(!x) return;
+  try{ const c=lpc(await lSigner(),lpA);
     if(kind==='ext'){ const to=BigInt(Math.floor(Math.max(x.unlock,Date.now())/1000)+182*86400); await c.extendLock.staticCall(id,to); toast('Confirm in your wallet…'); await (await c.extendLock(id,to)).wait(); toast('Lock extended to '+ldate(Number(to)*1000)+'.'); }
     else { await c.withdrawLP.staticCall(id); toast('Confirm in your wallet…'); await (await c.withdrawLP(id)).wait(); toast('Pool tokens sent to your wallet.'); }
     loadLaunches();
   }catch(e){ toast(friendly(e),true); } }
 // Token Check: recognise pools locked in the SCHIZORA launch contract
-async function launchInfo(addr){ if(!LNETS.main.launchpad||!S.rpc) return null;
-  try{ const c=new E.Contract(LNETS.main.launchpad,LP_ABI,S.rpc), id=Number(await c.launchIdPlusOne(addr)); if(!id) return null; return await c.getLaunch(id-1); }catch(e){ return null; } }
+async function launchInfo(addr){ if(!S.rpc) return null;
+  for(const lpA of LNETS.main.launchpads){ try{ const c=new E.Contract(lpA,LP_ABI,S.rpc), id=Number(await c.launchIdPlusOne(addr)); if(id){ const li=await c.getLaunch(id-1); return Object.assign({},li.toObject?li.toObject():li,{lpAddr:lpA}); } }catch(e){} }
+  return null; }
 async function markLaunchLock(g,addr){ const li=await launchInfo(addr); if(!li) return null;
-  if(g&&!li.withdrawn){ const lp=LNETS.main.launchpad.toLowerCase(); g.lp_holders=g.lp_holders||[];
+  if(g&&!li.withdrawn){ const lp=li.lpAddr.toLowerCase(); g.lp_holders=g.lp_holders||[];
     let h=g.lp_holders.find(x=>(x.address||'').toLowerCase()===lp);
     if(!h){ try{ const ts=await new E.Contract(li.pair,['function totalSupply() view returns (uint256)'],S.rpc).totalSupply(); h={address:lp,percent:String(Number(li.lpAmount)/Number(ts))}; g.lp_holders.push(h); }catch(e){} }
     if(h){ h.is_locked=1; h.tag='SCHIZORA Launch'; h.locked_detail=[{end_time:String(Number(li.unlockAt))}]; } }
@@ -2205,13 +2251,15 @@ async function markLaunchLock(g,addr){ const li=await launchInfo(addr); if(!li) 
 $('lForm').addEventListener('submit',e=>{ e.preventDefault(); launch(); });
 ['lName','lSym','lSupply','lPct','lQuote','lLock','lTokAmt'].forEach(id=>$(id).addEventListener('input',renderLPlan));
 $('lTok').addEventListener('input',lTokChanged);
+['fBurnOn','fTaxOn','fRewOn','fBurn','fTax','fRew','fTaxW'].forEach(id=>$(id).addEventListener('input',renderLPlan));
 document.addEventListener('click',e=>{
   const p=e.target.closest('[data-lpair]'); if(p){ if(p.dataset.lpair!==L.pair){ L.pair=p.dataset.lpair; $('lQuote').value=L.pair==='SZR'?String(Math.max(L.cfg.minSZR,2000000)):String(Math.max(L.cfg.minBNB,0.1)); } renderLPlan(); return; }
   const md=e.target.closest('[data-lmode]'); if(md){ L.mode=md.dataset.lmode; renderLPlan(); return; }
   const f=e.target.closest('[data-lfee]'); if(f){ L.fee=f.dataset.lfee; renderLPlan(); return; }
   const ck=e.target.closest('[data-lcheck]'); if(ck){ e.preventDefault(); $('aInput').value=ck.dataset.lcheck; show('analyze'); try{ history.replaceState(null,'','#analyze'); }catch(_){} analyze(ck.dataset.lcheck); window.scrollTo({top:$('analyze').getBoundingClientRect().top+scrollY-80,behavior:'smooth'}); return; }
-  const ex=e.target.closest('[data-lext]'); if(ex){ lAct('ext',+ex.dataset.lext); return; }
-  const wd=e.target.closest('[data-lwd]'); if(wd){ lAct('wd',+wd.dataset.lwd); return; }
+  const ex=e.target.closest('[data-lext]'); if(ex){ lAct('ext',ex.dataset.lext); return; }
+  const wd=e.target.closest('[data-lwd]'); if(wd){ lAct('wd',wd.dataset.lwd); return; }
+  const cl=e.target.closest('[data-lclaim]'); if(cl){ (async()=>{ try{ const t=new E.Contract(cl.dataset.lclaim,LTOK_ABI,await lSigner()); toast('Confirm in your wallet…'); await (await t.claimRewards()).wait(); toast('Rewards sent to your wallet.'); loadLaunches(); }catch(err){ toast(friendly(err),true); } })(); return; }
 });
 
 /* ---------- boot ---------- */
