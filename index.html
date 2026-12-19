@@ -2021,8 +2021,9 @@ if(window.ethereum&&window.ethereum.on){
 }
 
 /* ---------- launch ---------- */
+const LAUNCH_LIVE=false; // set to true when the first test launch worked; until then only ?beta=1 uses the contract
 const LNETS={
-  main:{key:'main',name:'BNB Chain',chainId:56,chainHex:'0x38',rpc:'https://bsc-dataseed.bnbchain.org',factory:'0xcA143Ce32Fe78f1f7019d7d551a6402fC5350c73',launchpad:'',scan:'https://bscscan.com',swap:'https://pancakeswap.finance/swap?chain=bsc'},
+  main:{key:'main',name:'BNB Chain',chainId:56,chainHex:'0x38',rpc:'https://bsc-dataseed.bnbchain.org',factory:'0xcA143Ce32Fe78f1f7019d7d551a6402fC5350c73',launchpad:(LAUNCH_LIVE||/[?&]beta=1/.test(location.search))?'0xF279b946058913B58fB059Fca7194848B0811c9E':'',scan:'https://bscscan.com',swap:'https://pancakeswap.finance/swap?chain=bsc'},
   test:{key:'test',name:'BNB testnet',chainId:97,chainHex:'0x61',rpc:'https://data-seed-prebsc-1-s1.bnbchain.org:8545',factory:'0x6725F303b657a9451d8BA641348b6761A6CC7a17',launchpad:'',scan:'https://testnet.bscscan.com',swap:'https://pancakeswap.finance/swap?chain=bscTestnet'}
 };
 const LN=LNETS[new URLSearchParams(location.search).get('lnet')==='test'?'test':'main'];
