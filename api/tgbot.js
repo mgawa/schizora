@@ -229,7 +229,7 @@ async function report(addr) {
   }
   if (g) {
     const buy = num(g.buy_tax), sell = num(g.sell_tax);
-    lines.push(`🧾 Tax buy ${buy == null ? '?' : pct(buy)} | sell ${sell == null ? '?' : pct(sell)}`);
+    lines.push(buy == null && sell == null ? '🧾 Tax: none detected' : `🧾 Tax buy ${buy == null ? '0%' : pct(buy)} | sell ${sell == null ? '0%' : pct(sell)}`);
     const pairSet = pairs.map(x => (x.pairAddress || '').toLowerCase());
     const top5 = (g.holders || []).filter(h => !DEAD.includes((h.address || '').toLowerCase()) && !pairSet.includes((h.address || '').toLowerCase()))
       .slice(0, 5).map(h => (Number(h.percent) * 100).toFixed(1) + '%');
@@ -237,7 +237,8 @@ async function report(addr) {
     const ow = (g.owner_address || '').toLowerCase();
     const cp = num(g.creator_percent);
     lines.push(`👤 Owner ${!ow || DEAD.includes(ow) ? 'none / renounced' : `<a href="https://bscscan.com/address/${ow}">${ow.slice(0, 6)}…${ow.slice(-4)}</a>`}${cp != null ? ' · creator holds ' + pct(cp) : ''}`);
-    if (!viaSchizora) lines.push(`🔒 LP lock ${g._lockKnown ? pct(g._locked || 0) : 'unknown'}`);
+    const v3 = (p?.labels || []).some(x => /^v3/i.test(x));
+    if (!viaSchizora) lines.push(g._lockKnown ? `🔒 LP lock ${pct(g._locked || 0)}` : v3 ? '🔒 LP: v3 pool (positions, no LP token to lock)' : '🔒 LP lock: unknown');
   }
   if (p && p._soc && p._soc.length) lines.push('🌐 Socials: ' + p._soc.join(' · '));
   if (launchInfo) {
@@ -344,7 +345,8 @@ module.exports = async (req, res) => {
     if (cmd === 'start' || cmd === 'help') await replyImg(HELP, IMG('banner'), buttons(null));
     else if (cmd === 'szr') await reply(SZR, buttons(null));
     else if (cmd === 'launch') await reply('🚀 <b>Launch your own token</b>\nToken + PancakeSwap pool + locked liquidity in one transaction. Optional burn, tax and holder rewards. Pair with $SZR for half the fee.', buttons(null));
-    else if (cmd === 'check' || (priv && addr && !cmd)) {
+    // in groups a message that is just a contract address also triggers a check (like other scanner bots)
+    else if (cmd === 'check' || (addr && !cmd && (priv || /^\s*0x[0-9a-fA-F]{40}\s*$/.test(text)))) {
       if (!addr) await reply('Send it like this:\n<code>/check 0x…token address</code>');
       else {
         await tg(T, 'sendChatAction', { chat_id: chat, action: 'typing' });
