@@ -1358,10 +1358,10 @@ async function onchainPool(addr){
       const [[r0,r1],t0]=await Promise.all([p.getReserves(),p.token0()]);
       const tokIs0=t0.toLowerCase()===addr.toLowerCase();
       const rt=Number(E.formatUnits(tokIs0?r0:r1,Number(dec))), rq=Number(E.formatUnits(tokIs0?r1:r0,qdec));
-      let qp=qpx; if(qp==null&&q===CFG.wbnb){ qp=await quote(tok('BNB')).catch(()=>null); if(qp) S.prices.BNB=qp; }
+      let qp=qpx; if(qp==null&&(q===CFG.wbnb||q===CFG.szr)){ const sy=q===CFG.wbnb?'BNB':'SZR'; qp=await quote(tok(sy)).catch(()=>null); if(qp) S.prices[sy]=qp; }
       if(qp==null) continue;
       const liq=2*rq*qp, price=rt>0?rq*qp/rt:0;
-      if(liq<50) continue; // an empty or dust pool is not a real market
+      if(liq<5||rt<=0) continue; // an empty pool is not a market; small real pools still count
       if(!best||liq>best.liq) best={pair,liq,price,rt,rq,quote:q===CFG.wbnb?'BNB':q===CFG.szr?'SZR':'USDT'};
     }catch(e){}
   }
@@ -1469,7 +1469,7 @@ function renderReport(box,addr,g,d,oc){
   const price=d?parseFloat(d.priceUsd):null, ts=oc?.totalSupply??P(g?.total_supply), liq=d?.liquidity?.usd;
   const mcap=d?.marketCap||d?.fdv||(price&&ts?price*ts:null);
   const pool=oc?.pool; let inPool=pool&&ts?pool.rt/ts*100:(d?.liquidity?.base&&ts?d.liquidity.base/ts*100:null); if(inPool!=null&&inPool>100) inPool=null; // launchpad curves report virtual reserves
-  const paired=pool?(pool.quote==='BNB'?fmtBnb(pool.rq):fmtUsd(pool.rq).replace('$','')+' USDT')+' paired':(liq&&S.prices.BNB?'≈ '+fmtBnb(liq/2/S.prices.BNB)+' paired':'');
+  const paired=pool?(pool.quote==='BNB'?fmtBnb(pool.rq):pool.quote==='SZR'?Math.round(pool.rq).toLocaleString('en-US')+' SZR':fmtUsd(pool.rq).replace('$','')+' USDT')+' paired':(liq&&S.prices.BNB?'≈ '+fmtBnb(liq/2/S.prices.BNB)+' paired':'');
   const bt=P(g?.buy_tax), st=P(g?.sell_tax), holders=g?.holder_count?Number(g.holder_count):null;
   const age=d?.pairCreatedAt?(Date.now()-d.pairCreatedAt)/864e5:null, ch=d?.priceChange?.h24;
   const score=scoreOf(J,g,d), vk=J.verdict[0], C=2*Math.PI*52;
@@ -2282,6 +2282,7 @@ document.addEventListener('click',e=>{
   const [d,c]=await Promise.all([probe(), initRpc()]);
   S.liveData=d; S.liveChain=c; setNet();
   loadLCfg(); loadLaunches();
+  { const tq=new URLSearchParams(location.search).get('t'); if(tq&&/^0x[0-9a-fA-F]{40}$/.test(tq)){ $('aInput').value=tq; show('analyze'); try{ history.replaceState(null,'',location.pathname+'#analyze'); }catch(_){} analyze(tq); } }
   { let first=true; try{ first=!sessionStorage.getItem('szr.v'); sessionStorage.setItem('szr.v','1'); }catch(e){} stats(first?'visit':null); }
   loadSZR();
   await buildOutlook();
