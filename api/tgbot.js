@@ -166,6 +166,10 @@ async function report(addr) {
     const ch = p.priceChange?.h24;
     lines.push(`💰 Price ${usd(Number(p.priceUsd))}${ch != null ? ' · 24h ' + (ch > 0 ? '+' : '') + Number(ch).toFixed(1) + '%' : ''}`);
     lines.push(`💧 Liquidity ${usd(liq)} · Vol 24h ${usd(p.volume?.h24)}`);
+    const dexName = { pancakeswap: 'PancakeSwap', uniswap: 'Uniswap', biswap: 'Biswap', thena: 'Thena', apeswap: 'ApeSwap', babyswap: 'BabySwap', mdex: 'MDEX', fourmeme: 'four.meme' }[p.dexId] || p.dexId || 'DEX';
+    const ver = (p.labels || []).filter(x => /^v\d/i.test(x)).join(' ');
+    const qs = p.quoteToken?.symbol ? ' · pair ' + esc(p.baseToken?.symbol || sym) + '/' + esc(p.quoteToken.symbol) : '';
+    lines.push(`🔁 Trade on ${esc(dexName)}${ver ? ' ' + esc(ver) : ''}${qs}`);
   }
   if (g) {
     const buy = num(g.buy_tax), sell = num(g.sell_tax);
@@ -177,11 +181,18 @@ async function report(addr) {
   lines.push('');
   lines.push('<i>Automated check, not a guarantee and not financial advice.</i>');
   lines.push(`🌐 <a href="${SITE}">schizora.vercel.app</a>`);
-  return { text: lines.join('\n'), level };
+  const chart = p?.url || `https://dexscreener.com/bsc/${a}`;
+  const quote = (p?.quoteToken?.address || '').toLowerCase();
+  const isPcs = !p || p.dexId === 'pancakeswap';
+  const trade = isPcs
+    ? `https://pancakeswap.finance/swap?chain=bsc&inputCurrency=${quote && quote !== '0xbb4cdb9cbd36b01bd1cbaebf2de08d9173bc095c' ? quote : 'BNB'}&outputCurrency=${addr}`
+    : chart;
+  return { text: lines.join('\n'), level, chart, trade, dex: p ? (p.dexId === 'pancakeswap' ? 'PancakeSwap' : 'DEX') : 'PancakeSwap' };
 }
 
-function buttons(addr) {
+function buttons(addr, r) {
   const rows = [];
+  if (addr && r) rows.push([{ text: '📈 Chart', url: r.chart }, { text: '💱 Trade on ' + r.dex, url: r.trade }]);
   if (addr) rows.push([{ text: '🔎 Full report + 7-day outlook', url: `${SITE}/?t=${addr}#analyze` }]);
   rows.push([{ text: '🚀 Launch a token', url: `${SITE}/#launch` }, { text: '💜 $SZR', url: `${SITE}/#trade` }]);
   return { inline_keyboard: rows };
@@ -266,7 +277,7 @@ module.exports = async (req, res) => {
       else {
         await tg(T, 'sendChatAction', { chat_id: chat, action: 'typing' });
         const r = await report(addr);
-        await replyImg(r.text, IMG(r.level), buttons(addr));
+        await replyImg(r.text, IMG(r.level), buttons(addr, r));
         await count(chat);
       }
     } else if (priv && !cmd) {
