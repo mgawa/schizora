@@ -154,7 +154,8 @@ async function report(addr) {
   if (p?.pairCreatedAt && Date.now() - p.pairCreatedAt < 864e5) warn.push('Pool is less than 1 day old');
   if (!p) warn.push('No PancakeSwap pool found');
 
-  const verdict = red.length ? '🔴 <b>HIGH RISK</b>' : warn.length >= 2 ? '🟡 <b>CAUTION</b>' : '🟢 <b>NO MAJOR RED FLAGS</b>';
+  const level = red.length ? 'risk' : warn.length >= 2 ? 'warn' : 'ok';
+  const verdict = level === 'risk' ? '🔴 <b>HIGH RISK</b>' : level === 'warn' ? '🟡 <b>CAUTION</b>' : '🟢 <b>NO MAJOR RED FLAGS</b>';
   const lines = [];
   lines.push('🧠 <b>SCHIZORA Token Check</b>');
   lines.push(`<b>${esc(name)}</b> (${esc(sym)})`);
@@ -175,7 +176,8 @@ async function report(addr) {
   if (ok.length) { lines.push(''); lines.push('✅ ' + ok.slice(0, 4).map(esc).join(' · ')); }
   lines.push('');
   lines.push('<i>Automated check, not a guarantee and not financial advice.</i>');
-  return lines.join('\n');
+  lines.push(`🌐 <a href="${SITE}">schizora.vercel.app</a>`);
+  return { text: lines.join('\n'), level };
 }
 
 function buttons(addr) {
@@ -184,6 +186,9 @@ function buttons(addr) {
   rows.push([{ text: '🚀 Launch a token', url: `${SITE}/#launch` }, { text: '💜 $SZR', url: `${SITE}/#trade` }]);
   return { inline_keyboard: rows };
 }
+
+const IMG = k => `${SITE}/bot/bot-${k}.jpg?v=1`;
+const plainLen = h => h.replace(/<[^>]+>/g, '').replace(/&(amp|lt|gt);/g, 'x').length;
 
 const HELP = [
   '🧠 <b>SCHIZORA bot</b>: instant token checks for BNB Chain.',
@@ -194,6 +199,8 @@ const HELP = [
   '• <code>/szr</code> about SCHIZORA',
   '',
   'Add me to your group: everyone can type /check 0x…',
+  '',
+  `🌐 <a href="${SITE}">schizora.vercel.app</a>`,
 ].join('\n');
 
 const SZR = [
@@ -240,9 +247,18 @@ module.exports = async (req, res) => {
     reply_to_message_id: priv ? undefined : m.message_id, allow_sending_without_reply: true,
     reply_markup: kb,
   });
+  // message with the SCHIZORA image on top; falls back to text + large image preview if the caption is too long
+  const replyImg = async (t, img, kb) => {
+    const base = { chat_id: chat, parse_mode: 'HTML', reply_markup: kb, reply_to_message_id: priv ? undefined : m.message_id, allow_sending_without_reply: true };
+    if (plainLen(t) <= 1000) {
+      const r = await tg(T, 'sendPhoto', { ...base, photo: img, caption: t });
+      if (r && r.ok) return r;
+    }
+    return tg(T, 'sendMessage', { ...base, text: t, link_preview_options: { url: img, prefer_large_media: true, show_above_text: true } });
+  };
 
   try {
-    if (cmd === 'start' || cmd === 'help') await reply(HELP, buttons(null));
+    if (cmd === 'start' || cmd === 'help') await replyImg(HELP, IMG('banner'), buttons(null));
     else if (cmd === 'szr') await reply(SZR, buttons(null));
     else if (cmd === 'launch') await reply('🚀 <b>Launch your own token</b>\nToken + PancakeSwap pool + locked liquidity in one transaction. Optional burn, tax and holder rewards. Pair with $SZR for half the fee.', buttons(null));
     else if (cmd === 'check' || (priv && addr && !cmd)) {
@@ -250,7 +266,7 @@ module.exports = async (req, res) => {
       else {
         await tg(T, 'sendChatAction', { chat_id: chat, action: 'typing' });
         const r = await report(addr);
-        await reply(r, buttons(addr));
+        await replyImg(r.text, IMG(r.level), buttons(addr));
         await count(chat);
       }
     } else if (priv && !cmd) {
