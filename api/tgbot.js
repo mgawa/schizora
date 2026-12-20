@@ -29,7 +29,7 @@ const RTOK = process.env.STATS_REDIS_KV_REST_API_TOKEN || process.env.UPSTASH_RE
 const esc = s => String(s ?? '').replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' }[c]));
 const num = v => (v === undefined || v === null || v === '' ? null : Number(v));
 const pct = v => (v * 100).toFixed(v * 100 < 10 ? 1 : 0).replace(/\.0$/, '') + '%';
-const usd = v => v == null || !isFinite(v) ? '—' : '$' + (v >= 1e9 ? (v / 1e9).toFixed(2) + 'B' : v >= 1e6 ? (v / 1e6).toFixed(2) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(1) + 'K' : v >= 1 ? v.toFixed(2) : v.toPrecision(3));
+const usd = v => v == null || !isFinite(v) ? '—' : '$' + (v >= 1e9 ? (v / 1e9).toFixed(2) + 'B' : v >= 1e6 ? (v / 1e6).toFixed(2) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(1) + 'K' : v >= 1 ? v.toFixed(2) : v.toLocaleString('en-US', { maximumSignificantDigits: 3, maximumFractionDigits: 20 }));
 
 async function tg(token, method, body) {
   const r = await fetch(`https://api.telegram.org/bot${token}/${method}`, {
@@ -51,13 +51,48 @@ async function rpc(method, params) {
 }
 async function isContract(a) { try { const c = await rpc('eth_getCode', [a, 'latest']); return !!c && c !== '0x'; } catch (e) { return false; } }
 // token launched with SCHIZORA Launch? (launchIdPlusOne(token) > 0 on V1 or V2)
+const word = (hex, i) => '0x' + (hex.slice(2 + i * 64, 2 + (i + 1) * 64) || '0');
+const call = async (to, data) => { try { const r = await rpc('eth_call', [{ to, data }, 'latest']); return r && r !== '0x' ? r : null; } catch (e) { return null; } };
 async function schizoraLaunched(a) {
-  const data = '0x5c097e9c' + a.toLowerCase().replace('0x', '').padStart(64, '0');
+  const arg = a.toLowerCase().replace('0x', '').padStart(64, '0');
   for (const lp of SCHIZORA_LOCKERS) {
-    try { const r = await rpc('eth_call', [{ to: lp, data }, 'latest']); if (r && BigInt(r) > 0n) return true; } catch (e) {}
+    const r = await call(lp, '0x5c097e9c' + arg);
+    if (r && BigInt(r) > 0n) {
+      const id = BigInt(r) - 1n;
+      const L = await call(lp, '0x5930d3ce' + id.toString(16).padStart(64, '0'));
+      // getLaunch returns a tuple with a dynamic member: word0 = offset, then token, pair, creator, szrPair, withdrawn, external_, createdAt, unlockAt
+      const info = { unlockAt: L ? Number(BigInt(word(L, 8))) : 0, withdrawn: L ? BigInt(word(L, 5)) === 1n : false, external: L ? BigInt(word(L, 6)) === 1n : false };
+      if (!info.external) {
+        const [b, t, w] = await Promise.all([call(a, '0x53deb3d6'), call(a, '0x3eacd2f8'), call(a, '0x82328ffc')]);
+        info.burn = b ? Number(BigInt(b)) : 0; info.tax = t ? Number(BigInt(t)) : 0; info.reward = w ? Number(BigInt(w)) : 0;
+      }
+      return info;
+    }
   }
-  return false;
+  return null;
 }
+async function decimalsOf(t) { const r = await call(t, '0x313ce567'); return r ? Number(BigInt(r)) : 18; }
+async function reservesOf(pair, token) {
+  if (!pair) return null;
+  const [t0, rs] = await Promise.all([call(pair, '0x0dfe1681'), call(pair, '0x0902f1ac')]);
+  if (!t0 || !rs) return null;
+  const token0 = '0x' + t0.slice(-40), r0 = BigInt(word(rs, 0)), r1 = BigInt(word(rs, 1));
+  return token0.toLowerCase() === token.toLowerCase() ? { tok: r0, oth: r1 } : { tok: r1, oth: r0 };
+}
+const STABLE = ['0x55d398326f99059ff775485246999027b3197955', '0xe9e7cea3dedca5984780bafc599bd69add087d56', '0x8ac76a51cc950d9822d68b83fe1ad97b32cd580d'];
+async function usdOf(t) {
+  t = (t || '').toLowerCase();
+  if (STABLE.includes(t)) return 1;
+  try {
+    const d = await getJSON('https://api.dexscreener.com/latest/dex/tokens/' + t, 5000);
+    const ps = (d.pairs || []).filter(x => x.chainId === 'bsc' && (x.baseToken?.address || '').toLowerCase() === t && Number(x.priceUsd) > 0)
+      .sort((x, y) => (y.liquidity?.usd || 0) - (x.liquidity?.usd || 0));
+    return ps.length ? Number(ps[0].priceUsd) : null;
+  } catch (e) { return null; }
+}
+const fmtN = v => v >= 1e12 ? (v / 1e12).toFixed(2) + 'T' : v >= 1e9 ? (v / 1e9).toFixed(2) + 'B' : v >= 1e6 ? (v / 1e6).toFixed(2) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(1) + 'K' : String(+v.toFixed(4));
+const ageTxt = ms => { const h = ms / 36e5; return h < 1 ? Math.max(1, Math.round(h * 60)) + ' min' : h < 48 ? Math.round(h) + 'h' : h < 24 * 60 ? Math.round(h / 24) + ' days' : (h / 24 / 365).toFixed(1).replace(/\.0$/, '') + ' years'; };
+const dateTxt = s => new Date(s * 1000).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' });
 
 async function count(chatId) {
   if (!RURL || !RTOK) return;
@@ -78,7 +113,8 @@ async function report(addr) {
     getJSON('https://api.dexscreener.com/latest/dex/tokens/' + a),
     schizoraLaunched(a),
   ]);
-  const viaSchizora = sl.status === 'fulfilled' && sl.value === true;
+  const launchInfo = sl.status === 'fulfilled' ? sl.value : null;
+  const viaSchizora = !!launchInfo && !launchInfo.withdrawn;
   const g = gp.status === 'fulfilled' ? (gp.value?.result || {})[a] : null;
   const pairs = dx.status === 'fulfilled' ? (dx.value?.pairs || []).filter(p => p.chainId === 'bsc') : [];
   const p = pairs.sort((x, y) => (y.liquidity?.usd || 0) - (x.liquidity?.usd || 0))[0] || null;
@@ -89,7 +125,6 @@ async function report(addr) {
 
   if (!g) {
     warn.push('Security data is not available yet (very new or not a token).');
-    if (viaSchizora) ok.push('Launched on SCHIZORA, LP locked in contract');
   } else {
     const flag = k => g[k] === '1';
     const buy = num(g.buy_tax), sell = num(g.sell_tax);
@@ -118,8 +153,9 @@ async function report(addr) {
 
     // liquidity lock
     const lps = g.lp_holders || [];
-    if (viaSchizora) ok.push('Launched on SCHIZORA, LP locked in contract');
+    if (viaSchizora) { /* LP locked inside SCHIZORA Launch: shown in the launch line */ }
     else if (lps.length) {
+      g._lockKnown = true;
       let locked = 0;
       for (const h of lps) {
         const ad = (h.address || '').toLowerCase();
@@ -128,7 +164,7 @@ async function report(addr) {
       locked = Math.min(1, locked);
       if (locked < 0.5) red.push('Liquidity locked only ' + pct(locked));
       else if (locked < 0.9) warn.push('Liquidity locked ' + pct(locked));
-      else ok.push('LP locked ' + pct(locked));
+      g._locked = locked;
     }
 
     // biggest holder that is a real wallet
@@ -149,32 +185,68 @@ async function report(addr) {
     if (!flag('is_mintable')) ok.push('No mint');
   }
 
-  const liq = p?.liquidity?.usd ?? null;
-  if (p && liq != null && liq < 5000) warn.push('Low liquidity (' + usd(liq) + ')');
   if (p?.pairCreatedAt && Date.now() - p.pairCreatedAt < 864e5) warn.push('Pool is less than 1 day old');
   if (!p) warn.push('No PancakeSwap pool found');
 
-  const level = red.length ? 'risk' : warn.length >= 2 ? 'warn' : 'ok';
-  const verdict = level === 'risk' ? '🔴 <b>HIGH RISK</b>' : level === 'warn' ? '🟡 <b>CAUTION</b>' : '🟢 <b>NO MAJOR RED FLAGS</b>';
   const lines = [];
   lines.push('🧠 <b>SCHIZORA Token Check</b>');
   lines.push(`<b>${esc(name)}</b> (${esc(sym)})`);
   lines.push(`<code>${addr}</code>`);
   lines.push('');
-  lines.push(verdict);
+  lines.push('@@VERDICT@@');
   if (p) {
-    const ch = p.priceChange?.h24;
-    lines.push(`💰 Price ${usd(Number(p.priceUsd))}${ch != null ? ' · 24h ' + (ch > 0 ? '+' : '') + Number(ch).toFixed(1) + '%' : ''}`);
-    lines.push(`💧 Liquidity ${usd(liq)} · Vol 24h ${usd(p.volume?.h24)}`);
+    const isBase = (p.baseToken?.address || '').toLowerCase() === a;
+    const oth = isBase ? p.quoteToken : p.baseToken;
+    const othUsd = await usdOf(oth?.address);
+    const pn = Number(p.priceNative);
+    let price = isBase ? (Number(p.priceUsd) || (pn > 0 && othUsd ? pn * othUsd : null)) : (pn > 0 && othUsd ? othUsd / pn : null);
+    let ch = p.priceChange?.h24 ?? null;
+    if (!isBase && ch != null) ch = (1 / (1 + ch / 100) - 1) * 100;
+    let liqUsd = p.liquidity?.usd ?? null, poolTxt = '';
+    const rs = await reservesOf(p.pairAddress, a).catch(() => null);
+    if (rs) {
+      const [dt, dq] = await Promise.all([decimalsOf(a), decimalsOf(oth.address)]);
+      const tokAmt = Number(rs.tok) / 10 ** dt, othAmt = Number(rs.oth) / 10 ** dq;
+      if (tokAmt > 0) poolTxt = `${fmtN(tokAmt)} ${esc(sym)} + ${fmtN(othAmt)} ${esc(oth.symbol)}`;
+      if (liqUsd == null && othUsd) liqUsd = 2 * othAmt * othUsd;
+      if (price == null && othUsd && tokAmt > 0) price = othAmt * othUsd / tokAmt;
+    }
+    const supply = Number(g?.total_supply || 0);
+    const mc = p.marketCap || p.fdv || (price && supply ? price * supply : null);
+    lines.push(`💰 Price ${usd(price)}${ch != null ? ' · 24h ' + (ch > 0 ? '+' : '') + Number(ch).toFixed(1) + '%' : ''}${mc ? ' · MC ' + usd(mc) : ''}`);
+    const tx = p.txns?.h24;
+    lines.push(`💧 Liquidity ${usd(liqUsd)} · Vol 24h ${usd(p.volume?.h24)}${tx ? ' · B ' + tx.buys + ' / S ' + tx.sells : ''}`);
+    if (poolTxt) lines.push(`🏊 Pool ${poolTxt}`);
+    if (liqUsd != null && liqUsd < 5000 && !warn.some(x => x.startsWith('Low liquidity'))) warn.push('Low liquidity (' + usd(liqUsd) + ')');
     const dexName = { pancakeswap: 'PancakeSwap', uniswap: 'Uniswap', biswap: 'Biswap', thena: 'Thena', apeswap: 'ApeSwap', babyswap: 'BabySwap', mdex: 'MDEX', fourmeme: 'four.meme' }[p.dexId] || p.dexId || 'DEX';
     const ver = (p.labels || []).filter(x => /^v\d/i.test(x)).join(' ');
-    const qs = p.quoteToken?.symbol ? ' · pair ' + esc(p.baseToken?.symbol || sym) + '/' + esc(p.quoteToken.symbol) : '';
-    lines.push(`🔁 Trade on ${esc(dexName)}${ver ? ' ' + esc(ver) : ''}${qs}`);
+    const soc = [];
+    const web = (p.info?.websites || [])[0]?.url;
+    if (web) soc.push(`<a href="${esc(web)}">Website</a>`);
+    for (const x of (p.info?.socials || [])) { const t = (x.type || '').toLowerCase(); if ((t === 'telegram' || t === 'twitter') && x.url) soc.push(`<a href="${esc(x.url)}">${t === 'twitter' ? 'X' : 'Telegram'}</a>`); }
+    p._soc = soc.slice(0, 3);
+    lines.push(`🔁 Trade on ${esc(dexName)}${ver ? ' ' + esc(ver) : ''} · pair ${esc(sym)}/${esc(oth?.symbol || '?')}${p.pairCreatedAt ? ' · pool age ' + ageTxt(Date.now() - p.pairCreatedAt) : ''}`);
   }
   if (g) {
     const buy = num(g.buy_tax), sell = num(g.sell_tax);
-    lines.push(`🧾 Tax buy ${buy == null ? '?' : pct(buy)} / sell ${sell == null ? '?' : pct(sell)} · 👥 ${Number(g.holder_count || 0).toLocaleString('en-US')} holders`);
+    lines.push(`🧾 Tax buy ${buy == null ? '?' : pct(buy)} | sell ${sell == null ? '?' : pct(sell)}`);
+    const pairSet = pairs.map(x => (x.pairAddress || '').toLowerCase());
+    const top5 = (g.holders || []).filter(h => !DEAD.includes((h.address || '').toLowerCase()) && !pairSet.includes((h.address || '').toLowerCase()))
+      .slice(0, 5).map(h => (Number(h.percent) * 100).toFixed(1) + '%');
+    lines.push(`👥 Holders <a href="https://bscscan.com/token/${a}#balances">${Number(g.holder_count || 0).toLocaleString('en-US')}</a>${top5.length ? ' · top: ' + top5.join(' | ') : ''}`);
+    const ow = (g.owner_address || '').toLowerCase();
+    const cp = num(g.creator_percent);
+    lines.push(`👤 Owner ${!ow || DEAD.includes(ow) ? 'none / renounced' : `<a href="https://bscscan.com/address/${ow}">${ow.slice(0, 6)}…${ow.slice(-4)}</a>`}${cp != null ? ' · creator holds ' + pct(cp) : ''}`);
+    if (!viaSchizora) lines.push(`🔒 LP lock ${g._lockKnown ? pct(g._locked || 0) : 'unknown'}`);
   }
+  if (p && p._soc && p._soc.length) lines.push('🌐 Socials: ' + p._soc.join(' · '));
+  if (launchInfo) {
+    const f = [launchInfo.burn ? 'Burn ' + launchInfo.burn / 100 + '%' : '', launchInfo.tax ? 'Tax ' + launchInfo.tax / 100 + '%' : '', launchInfo.reward ? 'Reward ' + launchInfo.reward / 100 + '%' : ''].filter(Boolean);
+    lines.push(`🚀 Launched on SCHIZORA${launchInfo.withdrawn ? ' · LP withdrawn by creator' : launchInfo.unlockAt ? ' · LP locked until ' + dateTxt(launchInfo.unlockAt) : ''}${launchInfo.external ? ' · existing token' : f.length ? ' · ' + f.join(' · ') : ' · clean template'}`);
+  }
+  const level = red.length ? 'risk' : warn.length >= 2 ? 'warn' : 'ok';
+  const verdict = level === 'risk' ? '🔴 <b>HIGH RISK</b>' : level === 'warn' ? '🟡 <b>CAUTION</b>' : '🟢 <b>NO MAJOR RED FLAGS</b>';
+  lines[lines.indexOf('@@VERDICT@@')] = verdict;
   if (red.length) { lines.push(''); lines.push('🚩 <b>Red flags</b>'); red.slice(0, 6).forEach(x => lines.push('• ' + esc(x))); }
   if (warn.length) { lines.push(''); lines.push('⚠️ <b>Warnings</b>'); warn.slice(0, 6).forEach(x => lines.push('• ' + esc(x))); }
   if (ok.length) { lines.push(''); lines.push('✅ ' + ok.slice(0, 4).map(esc).join(' · ')); }
